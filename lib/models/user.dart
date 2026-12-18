@@ -16,4 +16,16 @@ class User {
       email: json['email']?.toString() ?? '',
     );
   }
+
+  Map<String, dynamic> toMap() {
+    return {'user_id': id, 'name': name, 'email': email};
+  }
+
+  factory User.fromMap(Map<String, dynamic> map) {
+    return User(
+      id: map['user_id'] as int,
+      name: map['name'] as String,
+      email: map['email'] as String,
+    );
+  }
 }

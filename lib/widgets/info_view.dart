@@ -41,7 +41,6 @@ class InfoView extends StatelessWidget {
               style: const TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.bold,
-                color: AppColors.textDark,
               ),
             ),
             const SizedBox(height: 8),

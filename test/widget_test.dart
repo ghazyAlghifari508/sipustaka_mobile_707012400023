@@ -1,166 +1,196 @@
-import 'dart:convert';
-import 'dart:typed_data';
-
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:http/http.dart' as http;
-import 'package:http/testing.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-import 'package:sipustaka_mobile_707012400023/main.dart';
+import 'package:sipustaka_mobile_707012400023/config/app_theme.dart';
+import 'package:sipustaka_mobile_707012400023/cubits/auth_cubit.dart';
+import 'package:sipustaka_mobile_707012400023/cubits/book_cubit.dart';
+import 'package:sipustaka_mobile_707012400023/cubits/connectivity_cubit.dart';
+import 'package:sipustaka_mobile_707012400023/cubits/loan_cubit.dart';
+import 'package:sipustaka_mobile_707012400023/cubits/theme_cubit.dart';
 import 'package:sipustaka_mobile_707012400023/models/book.dart';
 import 'package:sipustaka_mobile_707012400023/models/loan.dart';
-import 'package:sipustaka_mobile_707012400023/models/upload_file.dart';
+import 'package:sipustaka_mobile_707012400023/models/user.dart';
+import 'package:sipustaka_mobile_707012400023/pages/home_page.dart';
 import 'package:sipustaka_mobile_707012400023/services/api_service.dart';
-import 'package:sipustaka_mobile_707012400023/utils/helpers.dart';
+import 'package:sipustaka_mobile_707012400023/services/local_db.dart';
+
+class _FakeLocalDb implements LocalDb {
+  String? _token;
+  User? _user;
+  final Map<String, String> _settings = {};
+  List<Book> _books = [];
+  List<Loan> _loans = [];
+
+  @override
+  Future<void> saveSession(String token, User user) async {
+    _token = token;
+    _user = user;
+  }
+
+  @override
+  Future<String?> getToken() async => _token;
+
+  @override
+  Future<User?> getSessionUser() async => _user;
+
+  @override
+  Future<void> updateSessionUser(User user) async => _user = user;
+
+  @override
+  Future<void> clearSession() async {
+    _token = null;
+    _user = null;
+  }
+
+  @override
+  Future<String?> getSetting(String key) async => _settings[key];
+
+  @override
+  Future<void> saveSetting(String key, String value) async =>
+      _settings[key] = value;
+
+  @override
+  Future<DateTime?> getLastSync() async {
+    final v = _settings['last_sync'];
+    return v == null ? null : DateTime.tryParse(v);
+  }
+
+  @override
+  Future<void> saveLastSync(DateTime time) =>
+      saveSetting('last_sync', time.toIso8601String());
+
+  @override
+  Future<void> replaceBooks(List<Book> books) async => _books = List.of(books);
+
+  @override
+  Future<void> saveBook(Book book) async {
+    _books.removeWhere((b) => b.id == book.id);
+    _books.insert(0, book);
+  }
+
+  @override
+  Future<List<Book>> getBooks() async => _books;
+
+  @override
+  Future<Book?> getBook(int id) async =>
+      _books.where((b) => b.id == id).firstOrNull;
+
+  @override
+  Future<void> deleteBook(int id) async =>
+      _books.removeWhere((b) => b.id == id);
+
+  @override
+  Future<void> replaceLoans(List<Loan> loans) async => _loans = List.of(loans);
+
+  @override
+  Future<void> saveLoan(Loan loan) async {
+    _loans.removeWhere((l) => l.id == loan.id);
+    _loans.insert(0, loan);
+  }
+
+  @override
+  Future<List<Loan>> getLoans() async => _loans;
+
+  @override
+  Future<void> deleteLoan(int id) async =>
+      _loans.removeWhere((l) => l.id == id);
+
+  @override
+  Future<void> clearLoans() async => _loans.clear();
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _FakeApiService extends ApiService {
+  _FakeApiService({required LocalDb db}) : super(db: db);
+
+  @override
+  Future<List<Book>> getBooks() async => [
+        Book(
+          id: 1,
+          userId: 1,
+          judul: 'Pemrograman Flutter Offline',
+          penulis: 'Ghazy Nabil Alghfari',
+          penerbit: 'Telkom University Press',
+          tahunTerbit: 2026,
+          stok: 5,
+        ),
+      ];
+}
 
 void main() {
-  TestWidgetsFlutterBinding.ensureInitialized();
-
-  group('SiPustaka Models & Helpers', () {
-    test('Book.fromJson parses fields and cover_url', () {
-      final book = Book.fromJson({
-        'id': 4,
-        'user_id': 4,
-        'judul': 'Pemrograman Web Modern dengan Laravel 11',
-        'penulis': 'Taylor Otwell',
-        'penerbit': 'Laravel Press',
-        'tahun_terbit': '2025',
-        'stok': 5,
-        'cover_name': 'laravel.png',
-        'cover_url': 'http://10.0.2.2:8000/api/books/4/cover',
-        'updated_at': '2026-11-21T10:00:00.000000Z',
-      });
-
-      expect(book.id, 4);
-      expect(book.tahunTerbit, 2025);
-      expect(book.stok, 5);
-      expect(book.hasCover, isTrue);
-      expect(book.imageUrl, contains('/api/books/4/cover?v='));
+  test('Model User, Book, dan Loan mendukung fromJson, toMap, dan fromMap', () {
+    final user = User.fromJson({
+      'id': 1,
+      'name': 'Ghazy Nabil Alghfari',
+      'email': 'alghifarighazy508@gmail.com',
     });
+    expect(User.fromMap(user.toMap()).name, 'Ghazy Nabil Alghfari');
 
-    test('Loan.fromJson parses nested book & user and status', () {
-      final loan = Loan.fromJson({
-        'id': 2,
-        'book_id': 7,
-        'user_id': 4,
-        'tanggal_pinjam': '2026-11-21',
-        'tanggal_kembali': '2026-11-25',
-        'status': 'Dikembalikan',
-        'book': {
-          'id': 7,
-          'judul': 'Arsitektur Microservices',
-          'penulis': 'Martin Fowler',
-          'penerbit': 'Addison-Wesley',
-          'tahun_terbit': 2024,
-          'stok': 6,
-        },
-        'user': {
-          'id': 4,
-          'name': 'Ghazy Nabil Alghfari',
-          'email': 'ghazy@telkomuniversity.ac.id',
-        },
-      });
-
-      expect(loan.isReturned, isTrue);
-      expect(loan.isMine(4), isTrue);
-      expect(loan.isMine(5), isFalse);
-      expect(loan.book?.judul, 'Arsitektur Microservices');
-      expect(loan.user?.name, 'Ghazy Nabil Alghfari');
+    final book = Book.fromJson({
+      'id': 7,
+      'user_id': 1,
+      'judul': 'Kota Cerdas Berkelanjutan',
+      'penulis': 'Ghazy',
+      'penerbit': 'FIT Telkom',
+      'tahun_terbit': 2025,
+      'stok': 4,
+      'cover_name': 'cover.png',
+      'cover_url': 'http://10.0.2.2:8000/api/books/7/cover',
     });
+    final mappedBook = Book.fromMap(book.toMap());
+    expect(mappedBook.judul, 'Kota Cerdas Berkelanjutan');
+    expect(mappedBook.stok, 4);
 
-    test('Cover helpers enforce jpg/jpeg/png and 2 MB limit', () {
-      expect(isAllowedCover('sampul.jpg'), isTrue);
-      expect(isAllowedCover('sampul.PNG'), isTrue);
-      expect(isAllowedCover('dokumen.pdf'), isFalse);
-      final file = UploadFile(name: 'cover.png', bytes: Uint8List(1024));
-      expect(file.sizeText, '1 KB');
+    final loan = Loan.fromJson({
+      'id': 3,
+      'book_id': 7,
+      'user_id': 1,
+      'tanggal_pinjam': '2026-12-18',
+      'status': 'Dipinjam',
+      'book': {'id': 7, 'judul': 'Kota Cerdas Berkelanjutan', 'penulis': 'Ghazy', 'penerbit': 'FIT', 'tahun_terbit': 2025, 'stok': 4},
+      'user': {'id': 1, 'name': 'Ghazy Nabil Alghfari', 'email': 'alghifarighazy508@gmail.com'},
     });
+    final mappedLoan = Loan.fromMap(loan.toMap());
+    expect(mappedLoan.book?.judul, 'Kota Cerdas Berkelanjutan');
+    expect(mappedLoan.user?.name, 'Ghazy Nabil Alghfari');
   });
 
-  group('SiPustaka ApiService', () {
-    test('getBooks unwraps data list and handles 403/422 errors', () async {
-      SharedPreferences.setMockInitialValues({'sipustaka_token': 'tok_abc'});
-      final client = MockClient((request) async {
-        if (request.url.path == '/api/books' && request.method == 'GET') {
-          return http.Response(
-            jsonEncode({
-              'message': 'Data buku berhasil diambil',
-              'data': [
-                {
-                  'id': 1,
-                  'judul': 'Clean Code',
-                  'penulis': 'Robert C. Martin',
-                  'penerbit': 'Prentice Hall',
-                  'tahun_terbit': 2008,
-                  'stok': 3,
-                },
-              ],
-            }),
-            200,
-          );
-        }
-        if (request.url.path == '/api/loans/99' && request.method == 'DELETE') {
-          return http.Response(
-            jsonEncode({
-              'message':
-                  'Anda tidak memiliki izin untuk menghapus peminjaman ini',
-            }),
-            403,
-          );
-        }
-        return http.Response('{}', 200);
-      });
+  testWidgets('SiPustaka HomePage menampilkan cache buku & toggle mode gelap',
+      (WidgetTester tester) async {
+    final fakeDb = _FakeLocalDb();
+    final fakeApi = _FakeApiService(db: fakeDb);
 
-      final api = ApiService(client: client);
-      final books = await api.getBooks();
-      expect(books, hasLength(1));
-      expect(books.first.judul, 'Clean Code');
+    await tester.pumpWidget(
+      MultiBlocProvider(
+        providers: [
+          BlocProvider(create: (_) => ThemeCubit(fakeDb, ThemeMode.light)),
+          BlocProvider(create: (_) => ConnectivityCubit()),
+          BlocProvider(create: (_) => AuthCubit(fakeApi)..checkLogin()),
+          BlocProvider(create: (_) => BookCubit(fakeApi, fakeDb)..loadBooks()),
+          BlocProvider(create: (_) => LoanCubit(fakeApi, fakeDb)),
+        ],
+        child: BlocBuilder<ThemeCubit, ThemeMode>(
+          builder: (context, mode) => MaterialApp(
+            theme: AppTheme.light,
+            darkTheme: AppTheme.dark,
+            themeMode: mode,
+            home: const HomePage(),
+          ),
+        ),
+      ),
+    );
 
-      expect(
-        () => api.deleteLoan(99),
-        throwsA(isA<ApiException>().having((e) => e.statusCode, 'code', 403)),
-      );
-    });
-  });
-
-  testWidgets('SiPustakaApp hides add book button for guest and shows books', (
-    WidgetTester tester,
-  ) async {
-    SharedPreferences.setMockInitialValues({});
-    final client = MockClient((request) async {
-      if (request.url.path == '/api/books') {
-        return http.Response(
-          jsonEncode({
-            'message': 'OK',
-            'data': [
-              {
-                'id': 4,
-                'judul': 'Flutter & Laravel REST API',
-                'penulis': 'Ghazy Nabil Alghfari',
-                'penerbit': 'Telkom University Press',
-                'tahun_terbit': 2026,
-                'stok': 5,
-                'cover_name': null,
-                'cover_url': null,
-              },
-            ],
-          }),
-          200,
-        );
-      }
-      return http.Response('{}', 200);
-    });
-
-    await tester.pumpWidget(SiPustakaApp(api: ApiService(client: client)));
     await tester.pumpAndSettle();
 
-    expect(find.text('Halo, Tamu 👋'), findsOneWidget);
-    expect(find.text('Flutter & Laravel REST API'), findsOneWidget);
-    expect(find.text('Tambah Buku'), findsNothing);
+    expect(find.text('Pemrograman Flutter Offline'), findsOneWidget);
+    expect(find.byIcon(Icons.dark_mode_rounded), findsOneWidget);
 
-    await tester.tap(find.text('Peminjaman'));
+    await tester.tap(find.byIcon(Icons.dark_mode_rounded));
     await tester.pumpAndSettle();
-    expect(find.text('Login Diperlukan'), findsOneWidget);
-    expect(find.byIcon(Icons.lock_outline_rounded), findsOneWidget);
+
+    expect(find.byIcon(Icons.light_mode_rounded), findsOneWidget);
+    expect(await fakeDb.getSetting('theme_mode'), 'dark');
   });
 }

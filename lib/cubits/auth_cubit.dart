@@ -8,6 +8,8 @@ class AuthCubit extends Cubit<AuthState> {
 
   AuthCubit(this.api) : super(const AuthState(isChecking: true));
 
+  /// Token dibaca dari tabel session SQLite lalu dicek ke GET /auth/me.
+  /// Jika sedang offline, pengguna tetap login memakai data user SQLite.
   Future<void> checkLogin() async {
     final token = await api.getToken();
     if (token == null) {
@@ -15,15 +17,18 @@ class AuthCubit extends Cubit<AuthState> {
       return;
     }
 
+    final savedUser = await api.db.getSessionUser();
+
     try {
       final user = await api.getMe();
+      await api.db.updateSessionUser(user);
       emit(AuthState(user: user));
     } on ApiException catch (e) {
       if (e.statusCode == 401) {
         await api.removeToken();
         emit(AuthState(message: e.message, isError: true));
       } else {
-        emit(const AuthState());
+        emit(AuthState(user: savedUser));
       }
     }
   }
@@ -44,7 +49,7 @@ class AuthCubit extends Cubit<AuthState> {
     emit(const AuthState(isLoading: true));
     try {
       await api.register(name, email, password);
-      emit(const AuthState(message: 'Registrasi berhasil, silakan login 🎉'));
+      emit(const AuthState(message: 'Registrasi berhasil, silakan login'));
       return true;
     } on ApiException catch (e) {
       emit(AuthState(message: e.message, isError: true));
@@ -57,8 +62,8 @@ class AuthCubit extends Cubit<AuthState> {
     try {
       await api.logout();
     } on ApiException {
-      // Token lokal tetap dihapus oleh ApiService
+      // Sesi lokal tetap sudah dihapus oleh ApiService
     }
-    emit(const AuthState(message: 'Logout berhasil. Sampai jumpa 👋'));
+    emit(const AuthState(message: 'Logout berhasil. Sampai jumpa'));
   }
 }

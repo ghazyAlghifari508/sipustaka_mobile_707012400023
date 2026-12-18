@@ -14,6 +14,7 @@ import '../widgets/book_card.dart';
 import '../widgets/home_header.dart';
 import '../widgets/info_view.dart';
 import '../widgets/loan_card.dart';
+import '../widgets/sync_status_bar.dart';
 import 'book_detail_page.dart';
 import 'book_form_page.dart';
 import 'login_page.dart';
@@ -51,7 +52,7 @@ class _HomePageState extends State<HomePage> {
   void _showProfile(User user) {
     showModalBottomSheet(
       context: context,
-      backgroundColor: Colors.white,
+      backgroundColor: Theme.of(context).cardColor,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
@@ -93,7 +94,6 @@ class _HomePageState extends State<HomePage> {
                 style: const TextStyle(
                   fontSize: 19,
                   fontWeight: FontWeight.bold,
-                  color: AppColors.textDark,
                 ),
               ),
               Text(
@@ -220,6 +220,7 @@ class _HomePageState extends State<HomePage> {
                         onLoginTap: _openLogin,
                         onProfileTap: () => _showProfile(user!),
                       ),
+                      const SyncStatusBar(),
                       Expanded(
                         child: _tabIndex == 0
                             ? _buildBookList(bookState)
@@ -283,7 +284,6 @@ class _HomePageState extends State<HomePage> {
                 style: TextStyle(
                   fontSize: 17.5,
                   fontWeight: FontWeight.bold,
-                  color: AppColors.textDark,
                 ),
               ),
             );

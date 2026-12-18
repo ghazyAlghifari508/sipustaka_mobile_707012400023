@@ -138,7 +138,7 @@ class _BookFormPageState extends State<BookFormPage> {
               Container(
                 padding: const EdgeInsets.all(20),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: Theme.of(context).cardColor,
                   borderRadius: BorderRadius.circular(24),
                 ),
                 child: Column(
@@ -240,7 +240,7 @@ class _BookFormPageState extends State<BookFormPage> {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: Theme.of(context).cardColor,
         borderRadius: BorderRadius.circular(24),
       ),
       child: Column(
@@ -254,7 +254,6 @@ class _BookFormPageState extends State<BookFormPage> {
                 'Sampul Buku (opsional)',
                 style: TextStyle(
                   fontWeight: FontWeight.bold,
-                  color: AppColors.textDark,
                 ),
               ),
             ],
@@ -271,7 +270,7 @@ class _BookFormPageState extends State<BookFormPage> {
             ),
             const SizedBox(height: 10),
             ListTile(
-              tileColor: AppColors.background,
+              tileColor: Theme.of(context).scaffoldBackgroundColor,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(14),
               ),
@@ -303,7 +302,7 @@ class _BookFormPageState extends State<BookFormPage> {
             ),
             const SizedBox(height: 10),
             ListTile(
-              tileColor: AppColors.background,
+              tileColor: Theme.of(context).scaffoldBackgroundColor,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(14),
               ),

@@ -1,32 +1,17 @@
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
-import 'package:shared_preferences/shared_preferences.dart';
 
 import '../config/api_config.dart';
 import '../models/book.dart';
 import '../models/loan.dart';
 import '../models/upload_file.dart';
 import '../models/user.dart';
+import 'local_db.dart';
 
 // ============================================================
-// API SERVICE - SIPUSTAKA
+// API SERVICE - SIPUSTAKA (TOKEN DISIMPAN DI SQLITE)
 // ============================================================
-// Endpoint Laravel Modul 11 (sipustaka_api_707012400023):
-// - POST   /auth/register
-// - POST   /auth/login
-// - GET    /auth/me          (token)
-// - POST   /auth/logout      (token)
-// - GET    /books
-// - GET    /books/{id}
-// - GET    /books/{id}/cover
-// - POST   /books            (token, multipart field: cover)
-// - PATCH  /books/{id}       (token, POST + _method=PATCH, remove_cover=1)
-// - DELETE /books/{id}       (token)
-// - GET    /loans            (token)
-// - POST   /loans            (token)
-// - PATCH  /loans/{id}       (token, 403 jika bukan pemilik)
-// - DELETE /loans/{id}       (token, 403 jika bukan pemilik)
 
 class ApiException implements Exception {
   final String message;
@@ -40,26 +25,18 @@ class ApiException implements Exception {
 
 class ApiService {
   final http.Client client;
+  final LocalDb db;
 
-  ApiService({http.Client? client}) : client = client ?? http.Client();
+  ApiService({http.Client? client, LocalDb? db})
+      : client = client ?? http.Client(),
+        db = db ?? LocalDb.instance;
 
   // ----------------------------------------------------------
-  // 1. PENYIMPANAN TOKEN
+  // 1. TOKEN (tabel session SQLite)
   // ----------------------------------------------------------
-  Future<String?> getToken() async {
-    final prefs = await SharedPreferences.getInstance();
-    return prefs.getString('sipustaka_token');
-  }
+  Future<String?> getToken() => db.getToken();
 
-  Future<void> saveToken(String token) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('sipustaka_token', token);
-  }
-
-  Future<void> removeToken() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.remove('sipustaka_token');
-  }
+  Future<void> removeToken() => db.clearSession();
 
   // ----------------------------------------------------------
   // 2. FUNGSI BANTUAN HTTP
@@ -167,8 +144,9 @@ class ApiService {
     );
 
     final token = (data['access_token'] ?? data['token']).toString();
-    await saveToken(token);
-    return User.fromJson(data['user'] as Map<String, dynamic>);
+    final user = User.fromJson(data['user'] as Map<String, dynamic>);
+    await db.saveSession(token, user);
+    return user;
   }
 
   Future<User> getMe() async {

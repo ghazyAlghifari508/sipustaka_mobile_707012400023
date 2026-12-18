@@ -60,7 +60,7 @@ class BookDetailPage extends StatelessWidget {
     final confirmed = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      backgroundColor: Theme.of(context).cardColor,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
@@ -95,7 +95,6 @@ class BookDetailPage extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 20,
                       fontWeight: FontWeight.bold,
-                      color: AppColors.textDark,
                     ),
                   ),
                   const SizedBox(height: 4),
@@ -288,7 +287,7 @@ class BookDetailPage extends StatelessWidget {
               margin: const EdgeInsets.only(bottom: 16),
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: Theme.of(context).cardColor,
                 borderRadius: BorderRadius.circular(24),
                 boxShadow: [
                   BoxShadow(
@@ -310,7 +309,6 @@ class BookDetailPage extends StatelessWidget {
                           'Sampul Buku',
                           style: TextStyle(
                             fontWeight: FontWeight.bold,
-                            color: AppColors.textDark,
                           ),
                         ),
                       ),
@@ -370,7 +368,7 @@ class BookDetailPage extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: Theme.of(context).cardColor,
               borderRadius: BorderRadius.circular(24),
               boxShadow: [
                 BoxShadow(
@@ -391,7 +389,6 @@ class BookDetailPage extends StatelessWidget {
                       'Informasi Buku',
                       style: TextStyle(
                         fontWeight: FontWeight.bold,
-                        color: AppColors.textDark,
                       ),
                     ),
                   ],
@@ -447,7 +444,6 @@ class _InfoRow extends StatelessWidget {
               value,
               style: const TextStyle(
                 fontWeight: FontWeight.w600,
-                color: AppColors.textDark,
                 fontSize: 14,
               ),
             ),
